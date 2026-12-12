@@ -31,7 +31,7 @@ ctx.plugins.bot.events.flow("command").effect(async cmd => {
 await ctx.plugins.bot.dm(userId, "hi there")
 ```
 
-Registers the given slash commands on startup and emits a `command` event per invocation. `send(channelId, content)` and `dm(userId, content)` post messages. Build command payloads by hand or with `toApplicationCommand`.
+Registers the given slash commands on startup and emits a `command` event per invocation. `send(channelId, message)` and `dm(userId, message)` post messages and return their ids. Build command payloads by hand or with `toApplicationCommand`.
 
 ### Subcommands, entity options and member info
 
@@ -66,6 +66,33 @@ ctx.plugins.bot.events.flow("command").effect(async cmd => {
 ```
 
 A command takes either `options` or `subcommands`/`groups`, not both. `user`, `channel`, `role` and `mentionable` options arrive as ids. `member` (`guildId`, `roleIds`, `permissions`, `isOwner`) is undefined in DMs. Replies are ephemeral unless `{ ephemeral: false }` is passed.
+
+### Buttons, edits, threads and mentions
+
+```ts
+const bot = ctx.plugins.bot
+
+// announce without pinging anyone, with a button
+const messageId = await bot.send(channelId, {
+    content: `Spotkanie o 18:00 — <@&${roleId}>`,
+    buttons: [{ customId: `skip:${meetingId}`, label: "Nie będzie mnie", style: "danger" }],
+    allowedMentions: {},
+})
+const threadId = await bot.startThread(channelId, messageId, "Podsumowanie")
+await bot.send(threadId, "Notes go here")
+
+bot.events.flow("component").effect(async click => {
+    if (click.customId.startsWith("skip:")) await click.update({ content: "Spotkanie o 18:00 — 1 nieobecny" })
+})
+
+// ping only specific users
+await bot.send(channelId, { content: "<@123> <@456> za 30 minut", allowedMentions: { users: ["123", "456"] } })
+
+// cancel: rewrite the message and remove its buttons
+await bot.edit(channelId, messageId, { content: "Odwołane", buttons: [] })
+```
+
+A message is plain text or `{ content, buttons, allowedMentions, silent }`. Buttons are laid out five per row (at most 25); link buttons take a `url` instead of a `customId`. When `allowedMentions` is set, only the listed `users`/`roles` (and `everyone` if true) are pinged. `silent` suppresses push notifications. On `edit`, omitted fields stay as they are. A `component` event must be answered once, with `reply` or `update`.
 
 ## License
 
