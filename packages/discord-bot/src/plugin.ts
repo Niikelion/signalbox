@@ -1,12 +1,15 @@
 import { definePlugin, type ReadChannel } from "@signalbox/core"
 import { Client, GatewayIntentBits, REST, Routes } from "discord.js"
 import { toApplicationCommand, type CommandSpec } from "./commands"
-import { toCommandEvent, type CommandEvent } from "./interactions"
+import { toCommandEvent, toComponentEvent, type CommandEvent, type ComponentEvent } from "./interactions"
+import { toEditOptions, toMessageOptions, type MessageInput } from "./messages"
 
 /** The bot's event map. */
 export type DiscordBotEvents = {
     /** Emitted whenever a registered slash command is invoked. */
     command: CommandEvent
+    /** Emitted whenever a button with a `customId` is clicked. */
+    component: ComponentEvent
 }
 
 /** Options for {@link discordBotPlugin}. */
@@ -21,20 +24,37 @@ export interface DiscordBotOptions {
 
 /** The bot surface exposed to workflows as `ctx.plugins.<name>`. */
 export interface DiscordBotApi {
-    /** Subscribe to slash-command invocations via `events.flow("command")`. */
+    /** Subscribe to slash commands via `events.flow("command")` and button clicks via `events.flow("component")`. */
     events: ReadChannel<DiscordBotEvents>
     /**
-     * Send a message to a channel.
-     * @param channelId the target channel id
-     * @param content the message text
+     * Send a message to a channel or thread.
+     * @param channelId the target channel or thread id
+     * @param message the message text or message
+     * @returns the sent message's id
      */
-    send: (channelId: string, content: string) => Promise<void>
+    send: (channelId: string, message: MessageInput) => Promise<string>
     /**
      * Direct-message a user.
      * @param userId the target user id
-     * @param content the message text
+     * @param message the message text or message
+     * @returns the sent message's id
      */
-    dm: (userId: string, content: string) => Promise<void>
+    dm: (userId: string, message: MessageInput) => Promise<string>
+    /**
+     * Edit a message the bot sent. Fields left out of a message object keep their current value.
+     * @param channelId the channel or thread holding the message
+     * @param messageId the message id
+     * @param message the new text or message
+     */
+    edit: (channelId: string, messageId: string, message: MessageInput) => Promise<void>
+    /**
+     * Start a thread under a message; post into it with `send(threadId, …)`.
+     * @param channelId the channel holding the message
+     * @param messageId the message to start the thread from
+     * @param name the thread name
+     * @returns the thread's id
+     */
+    startThread: (channelId: string, messageId: string, name: string) => Promise<string>
 }
 
 /**
@@ -49,28 +69,44 @@ export const discordBotPlugin = (options: DiscordBotOptions) => {
         name: "discord-bot",
         init: ctx => {
             client.on("interactionCreate", interaction => {
-                if (!interaction.isChatInputCommand()) return
-
-                ctx.channel.emit("command", toCommandEvent(interaction))
+                if (interaction.isChatInputCommand()) ctx.channel.emit("command", toCommandEvent(interaction))
+                else if (interaction.isButton()) ctx.channel.emit("component", toComponentEvent(interaction))
             })
 
             client.on("error", error => {
                 ctx.fail(error)
             })
 
-            const send: DiscordBotApi["send"] = async (channelId, content) => {
+            const textChannel = async (channelId: string) => {
                 const channel = await client.channels.fetch(channelId)
-                if (channel?.isSendable()) await channel.send(content)
+                if (!channel?.isSendable()) throw new Error(`channel ${channelId} is not a text channel`)
+                return channel
             }
 
-            const dm: DiscordBotApi["dm"] = async (userId, content) => {
+            const send: DiscordBotApi["send"] = async (channelId, message) => {
+                const channel = await textChannel(channelId)
+                return (await channel.send(toMessageOptions(message))).id
+            }
+
+            const dm: DiscordBotApi["dm"] = async (userId, message) => {
                 const user = await client.users.fetch(userId)
-                await user.send(content)
+                return (await user.send(toMessageOptions(message))).id
+            }
+
+            const edit: DiscordBotApi["edit"] = async (channelId, messageId, message) => {
+                const channel = await textChannel(channelId)
+                await channel.messages.edit(messageId, toEditOptions(message))
+            }
+
+            const startThread: DiscordBotApi["startThread"] = async (channelId, messageId, name) => {
+                const channel = await textChannel(channelId)
+                const message = await channel.messages.fetch(messageId)
+                return (await message.startThread({ name })).id
             }
 
             ctx.onStop(() => client.destroy())
 
-            return { events: ctx.channel, send, dm }
+            return { events: ctx.channel, send, dm, edit, startThread }
         },
         setup: async ctx => {
             await client.login(options.token)

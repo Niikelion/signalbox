@@ -1,9 +1,11 @@
 import {
     ApplicationCommandOptionType,
     MessageFlags,
+    type ButtonInteraction,
     type ChatInputCommandInteraction,
     type CommandInteractionOption,
 } from "discord.js"
+import { toEditOptions, toMessageOptions, type MessageInput } from "./messages"
 
 /** The invoking member's guild standing, for permission checks in workflows. */
 export interface MemberInfo {
@@ -44,13 +46,38 @@ export interface CommandEvent {
     member?: MemberInfo
     /**
      * Reply to the invocation.
-     * @param content the reply text
+     * @param message the reply text or message
      * @param options reply options; ephemeral by default
      */
-    reply: (content: string, options?: ReplyOptions) => Promise<void>
+    reply: (message: MessageInput, options?: ReplyOptions) => Promise<void>
 }
 
-type Interaction = ChatInputCommandInteraction
+/** A button click, emitted on the bot's channel as the `component` event. */
+export interface ComponentEvent {
+    /** The clicked button's `customId`. */
+    customId: string
+    /** Discord user id of the clicker. */
+    userId: string
+    /** Channel id of the message carrying the button. */
+    channelId: string
+    /** Id of the message carrying the button. */
+    messageId: string
+    /** The clicker's roles and permissions; undefined outside a guild (DMs). */
+    member?: MemberInfo
+    /**
+     * Reply to the click with a new message. Respond with either `reply` or `update`, once.
+     * @param message the reply text or message
+     * @param options reply options; ephemeral by default
+     */
+    reply: (message: MessageInput, options?: ReplyOptions) => Promise<void>
+    /**
+     * Edit the message carrying the button, e.g. to refresh a counter.
+     * @param message the new text or message
+     */
+    update: (message: MessageInput) => Promise<void>
+}
+
+type Interaction = ChatInputCommandInteraction | ButtonInteraction
 
 const isNesting = (option: CommandInteractionOption) =>
     option.type === ApplicationCommandOptionType.Subcommand ||
@@ -91,11 +118,18 @@ export const memberInfo = (
     } satisfies MemberInfo
 }
 
+const replyTo =
+    (interaction: Interaction): CommandEvent["reply"] =>
+    async (message, options) => {
+        const ephemeral = options?.ephemeral ?? true
+        await interaction.reply(toMessageOptions(message, ephemeral ? MessageFlags.Ephemeral : 0))
+    }
+
 /**
  * Build the `command` event for a slash-command interaction.
  * @param interaction the interaction
  */
-export const toCommandEvent = (interaction: Interaction): CommandEvent => {
+export const toCommandEvent = (interaction: ChatInputCommandInteraction): CommandEvent => {
     const group = interaction.options.getSubcommandGroup(false) ?? undefined
     const subcommand = interaction.options.getSubcommand(false) ?? undefined
     return {
@@ -106,9 +140,22 @@ export const toCommandEvent = (interaction: Interaction): CommandEvent => {
         userId: interaction.user.id,
         channelId: interaction.channelId,
         member: memberInfo(interaction),
-        reply: async (content, options) => {
-            const ephemeral = options?.ephemeral ?? true
-            await interaction.reply({ content, ...(ephemeral && { flags: MessageFlags.Ephemeral }) })
-        },
+        reply: replyTo(interaction),
     }
 }
+
+/**
+ * Build the `component` event for a button click.
+ * @param interaction the interaction
+ */
+export const toComponentEvent = (interaction: ButtonInteraction): ComponentEvent => ({
+    customId: interaction.customId,
+    userId: interaction.user.id,
+    channelId: interaction.channelId,
+    messageId: interaction.message.id,
+    member: memberInfo(interaction),
+    reply: replyTo(interaction),
+    update: async message => {
+        await interaction.update(toEditOptions(message))
+    },
+})

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest"
-import { MessageFlags, type ChatInputCommandInteraction } from "discord.js"
-import { toCommandEvent } from "../src/interactions"
+import { MessageFlags, type ButtonInteraction, type ChatInputCommandInteraction } from "discord.js"
+import { toCommandEvent, toComponentEvent } from "../src/interactions"
 
 const fakeInteraction = (overrides: Record<string, unknown> = {}) => {
     const reply = vi.fn().mockResolvedValue(undefined)
@@ -114,5 +114,55 @@ describe("toCommandEvent", () => {
 
         expect(reply).toHaveBeenNthCalledWith(1, { content: "only you", flags: MessageFlags.Ephemeral })
         expect(reply).toHaveBeenNthCalledWith(2, { content: "everyone" })
+    })
+})
+
+describe("toComponentEvent", () => {
+    const fakeClick = () => {
+        const reply = vi.fn().mockResolvedValue(undefined)
+        const update = vi.fn().mockResolvedValue(undefined)
+        const interaction = {
+            customId: "skip:meeting-1",
+            message: { id: "message-1" },
+            user: { id: "user-1" },
+            channelId: "channel-1",
+            guildId: "guild-1",
+            guild: { ownerId: "owner-1" },
+            member: { roles: [] },
+            memberPermissions: { toArray: () => [] },
+            reply,
+            update,
+        } as unknown as ButtonInteraction
+        return { interaction, reply, update }
+    }
+
+    it("describes the click", () => {
+        expect(toComponentEvent(fakeClick().interaction)).toMatchObject({
+            customId: "skip:meeting-1",
+            userId: "user-1",
+            channelId: "channel-1",
+            messageId: "message-1",
+            member: { guildId: "guild-1", roleIds: [] },
+        })
+    })
+
+    it("replies ephemerally with a message", async () => {
+        const { interaction, reply } = fakeClick()
+
+        await toComponentEvent(interaction).reply({ content: "noted", allowedMentions: {} })
+
+        expect(reply).toHaveBeenCalledWith({
+            content: "noted",
+            allowedMentions: { parse: [], users: [], roles: [] },
+            flags: MessageFlags.Ephemeral,
+        })
+    })
+
+    it("updates the clicked message", async () => {
+        const { interaction, update } = fakeClick()
+
+        await toComponentEvent(interaction).update({ content: "2 out", silent: true })
+
+        expect(update).toHaveBeenCalledWith({ content: "2 out" })
     })
 })
