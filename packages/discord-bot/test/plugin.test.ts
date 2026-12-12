@@ -156,7 +156,7 @@ describe("discordBotPlugin", () => {
         await expect(api.members("role-a")).rejects.toThrow("members() needs a guildId")
     })
 
-    it("emits voiceState on channel changes only", async () => {
+    it("emits voiceChannelOccupancy on channel changes only", async () => {
         const { emit, client } = await makeBot()
         const state = (channelId: string | null) => ({ id: "user-1", channelId, guild: { id: "guild-1" } })
 
@@ -165,8 +165,14 @@ describe("discordBotPlugin", () => {
         client.emit("voiceStateUpdate", state("voice-1"), state(null))
 
         expect(emit.mock.calls).toEqual([
-            ["voiceState", { guildId: "guild-1", userId: "user-1", channelId: "voice-1", previousChannelId: null }],
-            ["voiceState", { guildId: "guild-1", userId: "user-1", channelId: null, previousChannelId: "voice-1" }],
+            [
+                "voiceChannelOccupancy",
+                { guildId: "guild-1", userId: "user-1", channelId: "voice-1", previousChannelId: null },
+            ],
+            [
+                "voiceChannelOccupancy",
+                { guildId: "guild-1", userId: "user-1", channelId: null, previousChannelId: "voice-1" },
+            ],
         ])
     })
 })

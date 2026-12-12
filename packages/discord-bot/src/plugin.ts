@@ -11,11 +11,11 @@ export type DiscordBotEvents = {
     /** Emitted whenever a button with a `customId` is clicked. */
     component: ComponentEvent
     /** Emitted whenever a member joins, leaves or moves between voice channels (needs the `GuildVoiceStates` intent). */
-    voiceState: VoiceStateEvent
+    voiceChannelOccupancy: VoiceChannelOccupancyEvent
 }
 
-/** A member's voice-channel change, emitted on the bot's channel as the `voiceState` event. */
-export interface VoiceStateEvent {
+/** A member's voice-channel change, emitted on the bot's channel as the `voiceChannelOccupancy` event. */
+export interface VoiceChannelOccupancyEvent {
     /** The guild the change happened in. */
     guildId: string
     /** Discord user id of the member. */
@@ -36,7 +36,7 @@ export interface DiscordBotOptions {
     commands?: CommandSpec[]
     /**
      * Gateway intents to request in addition to `Guilds`, e.g. `"GuildMembers"` for {@link DiscordBotApi.members}
-     * or `"GuildVoiceStates"` for the `voiceState` event. Privileged intents such as `GuildMembers` must also be
+     * or `"GuildVoiceStates"` for the `voiceChannelOccupancy` event. Privileged intents such as `GuildMembers` must also be
      * enabled for the bot in the Discord developer portal.
      */
     intents?: (keyof typeof GatewayIntentBits)[]
@@ -103,7 +103,7 @@ export const discordBotPlugin = (options: DiscordBotOptions) => {
 
             client.on("voiceStateUpdate", (previous, current) => {
                 if (previous.channelId === current.channelId) return
-                ctx.channel.emit("voiceState", {
+                ctx.channel.emit("voiceChannelOccupancy", {
                     guildId: current.guild.id,
                     userId: current.id,
                     channelId: current.channelId,

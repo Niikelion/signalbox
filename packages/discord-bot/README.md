@@ -101,12 +101,12 @@ discordBotPlugin({ token, guildId, intents: ["GuildMembers", "GuildVoiceStates"]
 
 const attendees = await ctx.plugins.bot.members(roleId) // user ids, fetched at call time
 
-ctx.plugins.bot.events.flow("voiceState").effect(change => {
+ctx.plugins.bot.events.flow("voiceChannelOccupancy").effect(change => {
     // change.channelId is null after leaving, change.previousChannelId is null when joining
 })
 ```
 
-The bot always requests `Guilds`; `intents` adds more. `members` needs `GuildMembers` and `voiceState` needs `GuildVoiceStates`; `GuildMembers` is privileged, so also enable "Server Members Intent" for the bot in the Discord developer portal. `voiceState` fires only when a member's voice channel changes, not on mute or deafen.
+The bot always requests `Guilds`; `intents` adds more. `members` needs `GuildMembers` and `voiceChannelOccupancy` needs `GuildVoiceStates`; `GuildMembers` is privileged, so also enable "Server Members Intent" for the bot in the Discord developer portal. `voiceChannelOccupancy` fires only when a member's voice channel changes, not on mute or deafen.
 
 ## License
 
