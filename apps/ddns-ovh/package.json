@@ -1,6 +1,6 @@
 {
     "name": "@signalbox/ddns-ovh",
-    "version": "0.2.4",
+    "version": "0.2.5",
     "private": true,
     "license": "MIT",
     "description": "OVH DynHost dynamic DNS for home connections, driven by your router's UPnP events",
@@ -27,7 +27,7 @@
         "@signalbox/commons": "^0.3.1",
         "@signalbox/config": "^0.3.2",
         "@signalbox/core": "^0.5.1",
-        "@signalbox/discord-bot": "^0.2.3",
+        "@signalbox/discord-bot": "^0.3.0",
         "@signalbox/ovh": "^0.3.0",
         "@signalbox/permissions": "^0.4.0",
         "@signalbox/permissions-store": "^0.3.1",

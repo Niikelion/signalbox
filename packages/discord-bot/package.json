@@ -1,6 +1,6 @@
 {
     "name": "@signalbox/discord-bot",
-    "version": "0.2.3",
+    "version": "0.3.0",
     "license": "MIT",
     "description": "signalbox plugin: a Discord gateway bot (slash commands, buttons, threads, role members, voice) via discord.js",
     "repository": {
