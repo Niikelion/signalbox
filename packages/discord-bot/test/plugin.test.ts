@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { beforeEach, describe, expect, it, vi } from "vitest"
+import type { DiscordBotOptions } from "../src/plugin"
 
 const discord = vi.hoisted(() => ({ client: undefined as any }))
 
@@ -9,6 +10,7 @@ vi.mock("discord.js", async importOriginal => {
     class FakeClient extends EventEmitter {
         channels = { fetch: vi.fn() }
         users = { fetch: vi.fn() }
+        guilds = { fetch: vi.fn() }
         destroy = vi.fn()
         constructor(readonly options: unknown) {
             super()
@@ -19,10 +21,11 @@ vi.mock("discord.js", async importOriginal => {
 })
 
 const { discordBotPlugin } = await import("../src/plugin")
+const { GatewayIntentBits } = await import("discord.js")
 
-const makeBot = async () => {
+const makeBot = async (options: Partial<DiscordBotOptions> = {}) => {
     const emit = vi.fn()
-    const api = await discordBotPlugin({ token: "token" }).init({
+    const api = await discordBotPlugin({ token: "token", ...options }).init({
         channel: { emit },
         fail: vi.fn(),
         onStop: vi.fn(),
@@ -120,5 +123,50 @@ describe("discordBotPlugin", () => {
 
         expect(emit.mock.calls.map(([name]) => name)).toEqual(["command", "component"])
         expect(emit.mock.calls[1]?.[1]).toMatchObject({ customId: "skip", messageId: "message-1" })
+    })
+
+    it("requests Guilds plus the configured intents", async () => {
+        const { client } = await makeBot({ intents: ["GuildMembers", "GuildVoiceStates", "Guilds"] })
+
+        expect(client.options).toEqual({
+            intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildVoiceStates],
+        })
+    })
+
+    it("lists the members holding a role", async () => {
+        const { api, client } = await makeBot({ guildId: "guild-1" })
+        const member = (...roles: string[]) => ({ roles: { cache: new Set(roles) } })
+        const all = new Map([
+            ["u1", member("guild-1", "role-a")],
+            ["u2", member("guild-1")],
+            ["u3", member("guild-1", "role-a", "role-b")],
+        ])
+        const fetchMembers = vi.fn().mockResolvedValue({
+            filter: (keep: (value: unknown) => boolean) => new Map([...all].filter(([, value]) => keep(value))),
+        })
+        client.guilds.fetch.mockResolvedValue({ members: { fetch: fetchMembers } })
+
+        expect(await api.members("role-a")).toEqual(["u1", "u3"])
+        expect(client.guilds.fetch).toHaveBeenCalledWith("guild-1")
+    })
+
+    it("needs a guild to list members", async () => {
+        const { api } = await makeBot()
+
+        await expect(api.members("role-a")).rejects.toThrow("members() needs a guildId")
+    })
+
+    it("emits voiceState on channel changes only", async () => {
+        const { emit, client } = await makeBot()
+        const state = (channelId: string | null) => ({ id: "user-1", channelId, guild: { id: "guild-1" } })
+
+        client.emit("voiceStateUpdate", state(null), state("voice-1"))
+        client.emit("voiceStateUpdate", state("voice-1"), state("voice-1"))
+        client.emit("voiceStateUpdate", state("voice-1"), state(null))
+
+        expect(emit.mock.calls).toEqual([
+            ["voiceState", { guildId: "guild-1", userId: "user-1", channelId: "voice-1", previousChannelId: null }],
+            ["voiceState", { guildId: "guild-1", userId: "user-1", channelId: null, previousChannelId: "voice-1" }],
+        ])
     })
 })

@@ -61,7 +61,7 @@ Plugins that wrap an external capability, exposing it as events and an API.
 | [`@signalbox/local-rpc`](packages/local-rpc) | typed Linux Unix-socket RPC with kernel-authenticated peer identity |
 | [`@signalbox/webhook`](packages/webhook) | receive inbound HTTP webhooks and emit them as events |
 | [`@signalbox/discord`](packages/discord) | send messages to Discord via a channel webhook |
-| [`@signalbox/discord-bot`](packages/discord-bot) | a Discord gateway bot (slash commands, send, DM) via discord.js |
+| [`@signalbox/discord-bot`](packages/discord-bot) | a Discord gateway bot (slash commands, buttons, threads, role members, voice) via discord.js |
 | [`@signalbox/cloudflare`](packages/cloudflare) | keep Cloudflare DNS A records pointed at a changing address |
 | [`@signalbox/ovh`](packages/ovh) | keep an OVH DynHost record pointed at a changing address |
 | [`@signalbox/upnp`](packages/upnp) | push-based WAN address discovery via UPnP IGD event subscriptions |

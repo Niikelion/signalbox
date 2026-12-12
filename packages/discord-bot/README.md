@@ -1,6 +1,6 @@
 # @signalbox/discord-bot
 
-signalbox plugin: a Discord gateway bot (slash commands, send, DM) via [discord.js](https://discord.js.org).
+signalbox plugin: a Discord gateway bot (slash commands, buttons, threads, role members, voice) via [discord.js](https://discord.js.org).
 
 Part of [signalbox](https://github.com/Niikelion/signalbox) — see the [full documentation](https://github.com/Niikelion/signalbox/tree/master/docs).
 
@@ -93,6 +93,20 @@ await bot.edit(channelId, messageId, { content: "Odwołane", buttons: [] })
 ```
 
 A message is plain text or `{ content, buttons, allowedMentions, silent }`. Buttons are laid out five per row (at most 25); link buttons take a `url` instead of a `customId`. When `allowedMentions` is set, only the listed `users`/`roles` (and `everyone` if true) are pinged. `silent` suppresses push notifications. On `edit`, omitted fields stay as they are. A `component` event must be answered once, with `reply` or `update`.
+
+### Intents, role members and voice
+
+```ts
+discordBotPlugin({ token, guildId, intents: ["GuildMembers", "GuildVoiceStates"] })
+
+const attendees = await ctx.plugins.bot.members(roleId) // user ids, fetched at call time
+
+ctx.plugins.bot.events.flow("voiceState").effect(change => {
+    // change.channelId is null after leaving, change.previousChannelId is null when joining
+})
+```
+
+The bot always requests `Guilds`; `intents` adds more. `members` needs `GuildMembers` and `voiceState` needs `GuildVoiceStates`; `GuildMembers` is privileged, so also enable "Server Members Intent" for the bot in the Discord developer portal. `voiceState` fires only when a member's voice channel changes, not on mute or deafen.
 
 ## License
 

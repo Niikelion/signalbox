@@ -2,7 +2,7 @@
     "name": "@signalbox/discord-bot",
     "version": "0.2.3",
     "license": "MIT",
-    "description": "signalbox plugin: a Discord gateway bot (slash commands, send, DM) via discord.js",
+    "description": "signalbox plugin: a Discord gateway bot (slash commands, buttons, threads, role members, voice) via discord.js",
     "repository": {
         "type": "git",
         "url": "git+https://github.com/Niikelion/signalbox.git",
