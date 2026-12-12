@@ -1,23 +1,7 @@
 import { definePlugin, type ReadChannel } from "@signalbox/core"
-import { Client, GatewayIntentBits, MessageFlags, REST, Routes } from "discord.js"
+import { Client, GatewayIntentBits, REST, Routes } from "discord.js"
 import { toApplicationCommand, type CommandSpec } from "./commands"
-
-/** A slash-command invocation, emitted on the bot's channel as the `command` event. */
-export interface CommandEvent {
-    /** The command name (without the leading `/`). */
-    command: string
-    /** The supplied option values, keyed by option name. */
-    options: Record<string, string | number | boolean>
-    /** Discord user id of the invoker. */
-    userId: string
-    /** Channel id the command was used in. */
-    channelId: string
-    /**
-     * Reply to the invocation (ephemeral).
-     * @param content the reply text
-     */
-    reply: (content: string) => Promise<void>
-}
+import { toCommandEvent, type CommandEvent } from "./interactions"
 
 /** The bot's event map. */
 export type DiscordBotEvents = {
@@ -67,20 +51,7 @@ export const discordBotPlugin = (options: DiscordBotOptions) => {
             client.on("interactionCreate", interaction => {
                 if (!interaction.isChatInputCommand()) return
 
-                const values: Record<string, string | number | boolean> = {}
-                for (const option of interaction.options.data) {
-                    if (option.value !== undefined) values[option.name] = option.value
-                }
-
-                ctx.channel.emit("command", {
-                    command: interaction.commandName,
-                    options: values,
-                    userId: interaction.user.id,
-                    channelId: interaction.channelId,
-                    reply: async content => {
-                        await interaction.reply({ content, flags: MessageFlags.Ephemeral })
-                    },
-                })
+                ctx.channel.emit("command", toCommandEvent(interaction))
             })
 
             client.on("error", error => {
