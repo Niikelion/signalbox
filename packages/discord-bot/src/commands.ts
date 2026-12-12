@@ -65,8 +65,11 @@ const OPTION_TYPE = {
 
 /** One entry of {@link ApplicationCommand.options}: a value option, subcommand or subcommand group. */
 export interface ApplicationCommandOption {
+    /** Discord option type: 1 subcommand, 2 group, 3–9 value types. */
     type: number
+    /** Option, subcommand or group name. */
     name: string
+    /** Help text shown in Discord. */
     description: string
     /** Set on value options only. */
     required?: boolean
@@ -76,8 +79,11 @@ export interface ApplicationCommandOption {
 
 /** The raw Discord application-command JSON produced by {@link toApplicationCommand}. */
 export interface ApplicationCommand {
+    /** Command name. */
     name: string
+    /** Help text shown in Discord. */
     description: string
+    /** Value options, or subcommands and groups. */
     options: ApplicationCommandOption[]
 }
 
